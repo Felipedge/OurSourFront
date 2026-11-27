@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.oursour.model.Producto
 import com.example.oursour.model.ProductoRepository
-import com.example.oursour.model.ProductoRepositoryLocal
+import com.example.oursour.model.ProductoRepositoryRemoto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,7 +19,7 @@ data class AdminProductosUiState(
 )
 
 class AdminProductosViewModel(
-    private val repository: ProductoRepository = ProductoRepositoryLocal
+    private val repository: ProductoRepository = ProductoRepositoryRemoto
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AdminProductosUiState())

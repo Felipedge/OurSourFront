@@ -49,7 +49,7 @@ object PedidosLocal {
     val pedidos: List<PedidoLocal>
         get() = todos.filter { it.idUsuario == idUsuarioActual() }
 
-    private fun idUsuarioActual(): Long = AuthRepositoryRoom.usuarioActual()?.idUsuario ?: 0L
+    private fun idUsuarioActual(): Long = AuthRepositoryRemoto.usuarioActual()?.idUsuario ?: 0L
 
     fun siguienteNumero(): Int = (todos.maxOfOrNull { it.numero } ?: 0) + 1
 

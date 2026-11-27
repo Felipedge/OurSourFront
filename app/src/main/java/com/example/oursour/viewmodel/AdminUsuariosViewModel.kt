@@ -3,7 +3,7 @@ package com.example.oursour.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.oursour.model.AuthRepository
-import com.example.oursour.model.AuthRepositoryRoom
+import com.example.oursour.model.AuthRepositoryRemoto
 import com.example.oursour.model.DatosUsuario
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +18,7 @@ data class AdminUsuariosUiState(
 )
 
 class AdminUsuariosViewModel(
-    private val repository: AuthRepository = AuthRepositoryRoom
+    private val repository: AuthRepository = AuthRepositoryRemoto
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AdminUsuariosUiState())
