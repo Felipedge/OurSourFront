@@ -5,11 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import com.example.oursour.dao.BaseDatos
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 data class PedidoLocal(
     val numero: Int,
@@ -22,6 +17,7 @@ data class PedidoLocal(
     val direccion: String
 )
 
+// Tablas de Room que se conservan en BaseDatos (ya no se usan para pedidos: la fuente es ms_pedido)
 @Entity(tableName = "pedido")
 data class PedidoEntity(
     @PrimaryKey val numero: Int,
@@ -43,6 +39,9 @@ data class PedidoItemEntity(
     val cantidad: Int
 )
 
+// ==================== Pedidos del usuario logueado ====================
+// Los pedidos vienen de ms_pedido y el pago de ms_pago. Las pantallas leen "pedidos" como antes.
+
 object PedidosLocal {
     private var todos by mutableStateOf(listOf<PedidoLocal>())
 
@@ -51,78 +50,97 @@ object PedidosLocal {
 
     private fun idUsuarioActual(): Long = AuthRepositoryRemoto.usuarioActual()?.idUsuario ?: 0L
 
-    fun siguienteNumero(): Int = (todos.maxOfOrNull { it.numero } ?: 0) + 1
-
-    private val dao get() = BaseDatos.obtener().pedidoDao()
-    private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
+    // datos del formulario de despacho (DespachoViewModel los guarda, PagoViewModel los envía)
     var direccionActual = ""
+    var direccionReqActual: DireccionReq? = null
 
+    // "APROBADO", "RECHAZADO" o "ERROR" (no se pudo conectar o el backend falló)
     var ultimoResultado = ""
     var ultimoNumero = 0
 
     var numeroElegido = 0
 
-    suspend fun cargar() {
-        todos = dao.listarPedidos().map { p ->
+    // pedido que se va a reintentar pagar (desde "Mis pedidos"); null si es una compra nueva
+    var pedidoAPagar: Int? = null
+
+    // trae los pedidos del servidor
+    suspend fun sincronizar() {
+        val remotos = PedidoRepositoryRemoto.listarPedidos().getOrNull() ?: return
+        val direcciones = PedidoRepositoryRemoto.direcciones().getOrNull()
+            ?.associateBy { it.idDireccion } ?: emptyMap()
+        val catalogo = ProductoRepositoryRemoto.listar().getOrNull()
+            ?.associateBy { it.idProducto } ?: emptyMap()
+
+        todos = remotos.map { p ->
             PedidoLocal(
-                numero = p.numero,
+                numero = p.idPedido.toInt(),
                 idUsuario = p.idUsuario,
                 estado = p.estado,
-                items = dao.itemsDe(p.numero).map {
-                    ItemCarro(Producto(it.idProducto, it.nombre, null, it.precioUnitario, it.cantidad, true), it.cantidad)
+                items = p.productos.map { linea ->
+                    // el precio es el que se cobró (guardado en el pedido), no el actual del catálogo
+                    val base = catalogo[linea.idProducto]
+                        ?: Producto(linea.idProducto, "Producto #${linea.idProducto}", null, linea.precioUnitario, 0, false)
+                    ItemCarro(base.copy(precioUnitario = linea.precioUnitario), linea.cantidad)
                 },
                 subtotal = p.subtotal,
                 costoDespacho = p.costoDespacho,
-                total = p.total,
-                direccion = p.direccion
+                total = p.montoTotal,
+                direccion = direcciones[p.idDireccion]?.let { "${it.calle} ${it.numero}, ${it.comuna}, ${it.ciudad}" }
+                    ?: "Dirección #${p.idDireccion}"
             )
         }
     }
 
-    fun pagar(metodo: String): Boolean {
-        if (metodo.contains("rechazada", ignoreCase = true)) {
-            ultimoResultado = "RECHAZADO"
+    // Flujo completo de compra: dirección -> pedido (desde el carro) -> pago.
+    // Devuelve true si el pago fue aprobado. ultimoResultado queda con el detalle.
+    suspend fun pagar(metodo: String, numeroTarjeta: String, metodoBackend: String): Boolean {
+        val direccion = direccionReqActual
+        if (direccion == null) {
+            ultimoResultado = "ERROR"
             return false
         }
-        val numero = siguienteNumero()
-        val nuevo = PedidoLocal(
-            numero = numero,
-            idUsuario = idUsuarioActual(),
-            estado = "SOLICITADO",
-            items = CarroLocal.items,
-            subtotal = CarroLocal.subtotal,
-            costoDespacho = CarroLocal.costoDespacho,
-            total = CarroLocal.total,
-            direccion = direccionActual
-        )
-        todos = todos + nuevo
-        guardar(nuevo)
-        ultimoResultado = "APROBADO"
-        ultimoNumero = numero
+
+        val pedido = PedidoRepositoryRemoto.crearDireccion(direccion)
+            .mapCatching { PedidoRepositoryRemoto.crearPedido(PedidoReq(it.idDireccion)).getOrThrow() }
+            .getOrElse {
+                ultimoResultado = "ERROR"
+                return false
+            }
+
+        ultimoNumero = pedido.idPedido.toInt()
+        val pago = PagoRepositoryRemoto.pagar(pedido.idPedido, metodoBackend, numeroTarjeta).getOrElse {
+            ultimoResultado = "ERROR"
+            return false
+        }
+
+        // el backend ya vació el carro al crear el pedido: se refleja en la copia local
         CarroLocal.vaciar()
-        return true
+        sincronizar()
+
+        return if (pago.estado == "APROBADO") {
+            ultimoResultado = "APROBADO"
+            true
+        } else {
+            ultimoResultado = "RECHAZADO"
+            false
+        }
     }
 
-    private fun guardar(pedido: PedidoLocal) {
-        val cabecera = PedidoEntity(
-            numero = pedido.numero,
-            idUsuario = pedido.idUsuario,
-            estado = pedido.estado,
-            subtotal = pedido.subtotal,
-            costoDespacho = pedido.costoDespacho,
-            total = pedido.total,
-            direccion = pedido.direccion
-        )
-        val detalle = pedido.items.map {
-            PedidoItemEntity(
-                numeroPedido = pedido.numero,
-                idProducto = it.producto.idProducto,
-                nombre = it.producto.nombreComercial,
-                precioUnitario = it.producto.precioUnitario,
-                cantidad = it.cantidad
-            )
+    // Reintenta el pago de un pedido que quedó pendiente o rechazado. No crea un pedido nuevo.
+    suspend fun reintentarPago(numero: Int, metodoBackend: String, numeroTarjeta: String): Boolean {
+        ultimoNumero = numero
+        val pago = PagoRepositoryRemoto.pagar(numero.toLong(), metodoBackend, numeroTarjeta).getOrElse {
+            ultimoResultado = "ERROR"
+            return false
         }
-        alcance.launch { dao.guardarPedido(cabecera, detalle) }
+        pedidoAPagar = null
+        sincronizar()
+        return if (pago.estado == "APROBADO") {
+            ultimoResultado = "APROBADO"
+            true
+        } else {
+            ultimoResultado = "RECHAZADO"
+            false
+        }
     }
 }

@@ -33,5 +33,7 @@ object AuthRepositoryRemoto : AuthRepository {
     private fun iniciarSesion(respuesta: AuthResponse) {
         CarroLocal.vaciar()
         sesion = respuesta
+        // el carro del servidor pertenece a este usuario: se trae al iniciar sesión
+        CarroLocal.refrescar()
     }
 }

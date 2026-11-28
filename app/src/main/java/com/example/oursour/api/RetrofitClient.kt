@@ -39,4 +39,7 @@ object RetrofitClient {
     val authApi: AuthApi by lazy { crear(ApiConfig.URL_USUARIOS, AuthApi::class.java) }
     val productoApi: ProductoApi by lazy { crear(ApiConfig.URL_CATALOGO, ProductoApi::class.java) }
     val metricasApi: MetricasApi by lazy { crear(ApiConfig.URL_METRICAS, MetricasApi::class.java) }
+    val recetasApi: RecetasApi by lazy { crear(ApiConfig.URL_RECETAS, RecetasApi::class.java) }
+    val pedidosApi: PedidosApi by lazy { crear(ApiConfig.URL_PEDIDOS, PedidosApi::class.java) }
+    val pagosApi: PagosApi by lazy { crear(ApiConfig.URL_PAGOS, PagosApi::class.java) }
 }

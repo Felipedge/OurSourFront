@@ -5,15 +5,20 @@ import com.example.oursour.model.PedidosLocal
 
 class ResultadoPagoViewModel: ViewModel(){
 
+    // ERROR = no hubo conexión o el backend falló; en ese caso el pedido puede o no haberse creado
     val esError: Boolean
-        get() = PedidosLocal.ultimoResultado == "RECHAZADO"
+        get() = PedidosLocal.ultimoResultado != "APROBADO"
 
     val estado: String
         get() = PedidosLocal.ultimoResultado
 
     val mensaje: String
-        get() = if (esError) "Tu pago fue rechazado, prueba con otro metodo de pago" else "Tu pago fue aprobado, tu pedido esta confirmado"
+        get() = when (PedidosLocal.ultimoResultado) {
+            "APROBADO" -> "Tu pago fue aprobado, tu pedido esta confirmado"
+            "RECHAZADO" -> "Tu pago fue rechazado, tu pedido queda pendiente de pago"
+            else -> "No pudimos procesar tu pago, revisa tu conexion e intentalo de nuevo"
+        }
 
     val pedido: String
-        get() = if (esError) "No se creo ningun pedido, tu carro sigue guardado" else "Pedido N ${PedidosLocal.ultimoNumero}°"
+        get() = if (esError) "" else "Pedido N ${PedidosLocal.ultimoNumero}°"
 }

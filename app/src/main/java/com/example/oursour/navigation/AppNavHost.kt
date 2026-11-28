@@ -381,7 +381,10 @@ fun AppNavHost() {
         }
 
         composable(Rutas.DETALLE_PEDIDO) {
-            DetallePedidoScreen(onVolver = volver)
+            DetallePedidoScreen(
+                onVolver = volver,
+                onReintentarPago = { navController.navigate(Rutas.PAGO) }
+            )
         }
     }
 }

@@ -4,8 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +21,7 @@ import com.example.oursour.viewmodel.DetallePedidoViewModel
 @Composable
 fun DetallePedidoScreen(
     onVolver: () -> Unit,
+    onReintentarPago: () -> Unit = {},
     detallePedidoViewModel: DetallePedidoViewModel = viewModel()
 ) {
     PantallaConBarra(titulo = "Detalle del pedido", onVolver = onVolver) { padding ->
@@ -61,6 +65,20 @@ fun DetallePedidoScreen(
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
+            if (detallePedidoViewModel.puedeReintentarPago) {
+                Button(
+                    onClick = {
+                        detallePedidoViewModel.prepararReintentoPago()
+                        onReintentarPago()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(5.dp)
+                ) {
+                    Text(text = "Reintentar pago")
+                }
+            }
             Spacer(modifier = Modifier.height(15.dp))
         }
     }

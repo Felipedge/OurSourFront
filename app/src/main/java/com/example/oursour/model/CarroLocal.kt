@@ -17,7 +17,7 @@ data class ItemCarro(
 )
 
 // ==================== Tabla de Room (@Entity) ====================
-// Guarda una fila por producto del carro, para que no se pierda al cerrar la app
+// Copia local del carro: se muestra al abrir la app y sirve si no hay conexión
 
 @Entity(tableName = "carro_item")
 data class CarroItemEntity(
@@ -42,41 +42,76 @@ fun CarroItemEntity.aItemCarro() = ItemCarro(
 )
 
 // ==================== Carro compartido ====================
-// Las pantallas leen "items" como antes; cada cambio ademas se guarda en Room
+// La fuente de verdad es ms_pedido (carrito del usuario logueado).
+// Las pantallas leen "items" al instante: el cambio se aplica en pantalla y luego se envía al backend.
+// Las llamadas al backend se hacen en orden (una a la vez), así un agregar seguido de un cambio de cantidad llega bien.
 
 object CarroLocal {
     var items by mutableStateOf(listOf<ItemCarro>())
 
     private val dao get() = BaseDatos.obtener().carroDao()
-    private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val api get() = PedidoRepositoryRemoto
+    private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
-    // se llama una vez al abrir la app (MainActivity) para recuperar el carro guardado
+    // se llama al abrir la app (MainActivity): muestra la copia guardada mientras llega el carro del servidor
     suspend fun cargar() {
         items = dao.listar().map { it.aItemCarro() }
     }
 
+    // trae el carro del servidor (al iniciar sesión y al abrir el carro)
+    fun refrescar() {
+        alcance.launch { sincronizar() }
+    }
+
+    private suspend fun sincronizar() {
+        val carrito = api.carrito().getOrNull() ?: return
+        val catalogo = ProductoRepositoryRemoto.listar().getOrNull() ?: return
+        items = carrito.productos.mapNotNull { linea ->
+            catalogo.firstOrNull { it.idProducto == linea.idProducto }
+                ?.let { ItemCarro(it, linea.cantidad) }
+        }
+        guardar()
+    }
+
     fun agregar(producto: Producto) {
         val existente = items.firstOrNull { it.producto.idProducto == producto.idProducto }
-        if (existente == null) {
-            items = items + ItemCarro(producto, 1)
-            guardar()
+        items = if (existente == null) {
+            items + ItemCarro(producto, 1)
         } else {
-            cambiarCantidad(producto.idProducto, existente.cantidad + 1)
+            items.map {
+                if (it.producto.idProducto == producto.idProducto) it.copy(cantidad = it.cantidad + 1) else it
+            }
+        }
+        guardar()
+        alcance.launch {
+            api.agregarProducto(producto.idProducto, 1).onFailure { sincronizar() }
         }
     }
 
     fun cambiarCantidad(idProducto: Long, nuevaCantidad: Int) {
+        if (nuevaCantidad <= 0) {
+            eliminar(idProducto)
+            return
+        }
         items = items.map {
             if (it.producto.idProducto == idProducto) it.copy(cantidad = nuevaCantidad) else it
         }
         guardar()
+        alcance.launch {
+            api.cambiarCantidad(idProducto, nuevaCantidad).onFailure { sincronizar() }
+        }
     }
 
     fun eliminar(idProducto: Long) {
         items = items.filter { it.producto.idProducto != idProducto }
         guardar()
+        alcance.launch {
+            api.eliminarProducto(idProducto).onFailure { sincronizar() }
+        }
     }
 
+    // Solo limpia la copia local (al cerrar sesión o iniciar otra).
+    // ms_pedido vacía el carro del servidor solo al crear el pedido.
     fun vaciar() {
         items = listOf()
         guardar()
@@ -98,6 +133,6 @@ object CarroLocal {
     // copia la lista actual a la tabla carro_item (en segundo plano)
     private fun guardar() {
         val copia = items.map { it.aEntity() }
-        alcance.launch { dao.reemplazarTodo(copia) }
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { dao.reemplazarTodo(copia) }
     }
 }
