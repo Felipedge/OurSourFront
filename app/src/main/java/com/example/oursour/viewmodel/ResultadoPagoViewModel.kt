@@ -19,6 +19,7 @@ class ResultadoPagoViewModel: ViewModel(){
             else -> "No pudimos procesar tu pago, revisa tu conexion e intentalo de nuevo"
         }
 
+    // en RECHAZADO el pedido sí existe (queda pendiente de pago), así que se muestra su número
     val pedido: String
-        get() = if (esError) "" else "Pedido N ${PedidosLocal.ultimoNumero}°"
+        get() = if (estado == "ERROR") "" else "Pedido N ${PedidosLocal.ultimoNumero}°"
 }
