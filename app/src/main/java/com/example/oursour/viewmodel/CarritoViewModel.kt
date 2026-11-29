@@ -7,6 +7,11 @@ import com.example.oursour.model.ItemCarro
 class CarritoViewModel : ViewModel() {
     val titulo = "Mi carrito"
 
+    init {
+        // trae el carro actualizado del servidor al abrir la pantalla
+        CarroLocal.refrescar()
+    }
+
     val items: List<ItemCarro>
         get() = CarroLocal.items
 

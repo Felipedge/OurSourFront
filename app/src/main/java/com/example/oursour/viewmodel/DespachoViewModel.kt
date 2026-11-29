@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.example.oursour.model.CarroLocal
+import com.example.oursour.model.DireccionReq
 import com.example.oursour.model.PedidosLocal
 import com.example.oursour.model.Referencia
 
@@ -57,6 +58,14 @@ class DespachoViewModel: ViewModel() {
         }
         if (validador) {
             PedidosLocal.direccionActual = "$calle $numero, $comuna, $ciudad"
+            // se envía a ms_pedido al confirmar el pago
+            PedidosLocal.direccionReqActual = DireccionReq(
+                calle = calle,
+                numero = numero,
+                comuna = comuna,
+                ciudad = ciudad,
+                referencia = referencia.ifBlank { null }
+            )
         }
         return validador
     }

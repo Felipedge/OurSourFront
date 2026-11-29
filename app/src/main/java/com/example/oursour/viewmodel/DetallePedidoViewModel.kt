@@ -17,4 +17,13 @@ class DetallePedidoViewModel : ViewModel(){
     val subtotal: Double = elegido?.subtotal ?: 0.0
     val costoDespacho: Double = elegido?.costoDespacho ?: 0.0
     val montoTotal: Double = elegido?.total ?: 0.0
+
+    // un pedido se puede pagar mientras esté pendiente o cuando el pago fue rechazado
+    val puedeReintentarPago: Boolean =
+        estado == "PENDIENTE_PAGO" || estado == "PAGO_RECHAZADO"
+
+    // deja marcado el pedido para que la pantalla de pago lo use en lugar de una compra nueva
+    fun prepararReintentoPago() {
+        PedidosLocal.pedidoAPagar = elegido?.numero
+    }
 }

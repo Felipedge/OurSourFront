@@ -9,14 +9,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.oursour.viewmodel.PagoViewModel
@@ -71,6 +74,30 @@ fun PagoScreen(
             }
 
 
+            TituloSeccion("Tarjeta")
+            OutlinedTextField(
+                value = pagoViewModel.numeroTarjeta,
+                onValueChange = { pagoViewModel.cambiarNumeroTarjeta(it) },
+                label = { Text("Número de tarjeta") },
+                singleLine = true,
+                isError = pagoViewModel.errorTarjeta,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (pagoViewModel.errorTarjeta) {
+                Text(
+                    text = "El número debe tener entre 13 y 19 dígitos",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            if (pagoViewModel.esPruebaRechazada) {
+                Text(
+                    text = "Para simular un rechazo, usa un número que termine en 0000",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+
             if (pagoViewModel.textoVisible) {
                 Text(
                     text = "ingrese un metodo de pago",
@@ -84,8 +111,7 @@ fun PagoScreen(
                     pagoViewModel.textoVisible = false
                     val validador = pagoViewModel.pagar()
                     if (validador) {
-                        pagoViewModel.confirmarPago()
-                        onPagoRealizado()
+                        pagoViewModel.confirmarPago(onFin = onPagoRealizado)
                     } else {
                         pagoViewModel.textoVisible = true
                     }

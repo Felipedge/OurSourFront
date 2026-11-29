@@ -4,7 +4,7 @@ import android.util.Patterns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.oursour.model.AuthRepository
-import com.example.oursour.model.AuthRepositoryRoom
+import com.example.oursour.model.AuthRepositoryRemoto
 import com.example.oursour.model.DatosUsuario
 import com.example.oursour.model.LoginRequest
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +25,7 @@ data class LoginUiState(
 )
 
 class LoginViewModel(
-    private val repository: AuthRepository = AuthRepositoryRoom
+    private val repository: AuthRepository = AuthRepositoryRemoto
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
