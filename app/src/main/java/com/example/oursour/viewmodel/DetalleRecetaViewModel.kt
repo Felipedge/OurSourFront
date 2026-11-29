@@ -9,6 +9,7 @@ import com.example.oursour.model.CarroLocal
 import com.example.oursour.model.Ingrediente
 import com.example.oursour.model.ProductoRepositoryRemoto
 import com.example.oursour.model.RecetaRepositoryLocal
+import com.example.oursour.model.RecetaRepositoryRemoto
 import kotlinx.coroutines.launch
 
 class DetalleRecetaViewModel : ViewModel() {
@@ -36,12 +37,14 @@ class DetalleRecetaViewModel : ViewModel() {
 
     init {
         viewModelScope.launch { RecetaRepositoryLocal.sincronizar() }
+        RecetaRepositoryLocal.recetaElegida?.let { id ->
+            viewModelScope.launch { RecetaRepositoryRemoto.detalle(id) }
+        }
     }
 
     fun seVende(ingrediente: Ingrediente): Boolean =
         ingrediente.idProducto != null
 
-    // el ingrediente se vende como producto del catálogo (idProducto de ms_recetas)
     fun agregarAlCarro(ingrediente: Ingrediente) {
         val idProducto = ingrediente.idProducto
         if (idProducto == null) {
