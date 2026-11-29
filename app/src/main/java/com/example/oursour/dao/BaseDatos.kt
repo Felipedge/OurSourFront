@@ -10,6 +10,7 @@ import com.example.oursour.model.CarroItemEntity
 import com.example.oursour.model.ConsultaRecetaEntity
 import com.example.oursour.model.PedidoEntity
 import com.example.oursour.model.PedidoItemEntity
+import com.example.oursour.model.ProductoEntity
 import com.example.oursour.model.UsuarioEntity
 import com.example.oursour.model.VentaEntity
 import com.example.oursour.model.VentaProductoEntity
@@ -24,9 +25,10 @@ import com.example.oursour.model.VentaProductoEntity
         VentaProductoEntity::class,
         CarroItemEntity::class,
         PedidoEntity::class,
-        PedidoItemEntity::class
+        PedidoItemEntity::class,
+        ProductoEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class BaseDatos : RoomDatabase() {
@@ -38,6 +40,8 @@ abstract class BaseDatos : RoomDatabase() {
     abstract fun carroDao(): CarroDao
 
     abstract fun pedidoDao(): PedidoDao
+
+    abstract fun productoDao(): ProductoDao
 
     companion object {
         private var instancia: BaseDatos? = null

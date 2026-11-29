@@ -41,7 +41,7 @@ fun IngredienteFrecuenteScreen(
             } else {
                 ingredienteFrecuenteViewModel.listaFrecuentes.forEach { ingrediente ->
                     Text(
-                        text = "• " + ingrediente.nombre + " (" + ingredienteFrecuenteViewModel.veces(ingrediente.id) + " veces)",
+                        text = "• " + ingrediente.nombre + " (en " + ingrediente.cantidadRecetas + " recetas)",
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }

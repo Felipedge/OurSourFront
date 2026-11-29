@@ -7,47 +7,54 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.oursour.model.CarroLocal
 import com.example.oursour.model.Ingrediente
-import com.example.oursour.model.ProductoRepositoryLocal
+import com.example.oursour.model.ProductoRepositoryRemoto
 import com.example.oursour.model.RecetaRepositoryLocal
+import com.example.oursour.model.RecetaRepositoryRemoto
 import kotlinx.coroutines.launch
 
 class DetalleRecetaViewModel : ViewModel() {
 
-    private val receta = RecetaRepositoryLocal.recetas.firstOrNull {
-        it.id == RecetaRepositoryLocal.recetaElegida
-    }
-    private val idsReceta = receta?.ingredientes ?: emptyList()
+    private val receta
+        get() = RecetaRepositoryLocal.recetas.firstOrNull { it.id == RecetaRepositoryLocal.recetaElegida }
 
-    val titulo = receta?.titulo ?: "Receta no encontrada"
-    val tipo = receta?.tipo ?: ""
-    val pasos = receta?.pasos ?: ""
+    val titulo: String
+        get() = receta?.titulo ?: "Receta no encontrada"
+    val tipo: String
+        get() = receta?.tipo ?: ""
+    val pasos: String
+        get() = receta?.pasos ?: ""
 
+    val ingredientes: List<Ingrediente>
+        get() {
+            val ids = receta?.ingredientes ?: emptyList()
+            return RecetaRepositoryLocal.ingredientes.filter { it.id in ids }
+        }
 
-    val ingredientes = RecetaRepositoryLocal.ingredientes.filter { it.id in idsReceta }
-
-
-    val faltantes = ingredientes.filter { it.id !in RecetaRepositoryLocal.seleccionActual }
-
+    val faltantes: List<Ingrediente>
+        get() = ingredientes.filter { it.id !in RecetaRepositoryLocal.seleccionActual }
 
     var mensaje by mutableStateOf("")
 
-
-    fun seVende(ingrediente: Ingrediente): Boolean {
-        var respuesta = false
-        if (ingrediente.categoria == "DESTILADO" || ingrediente.categoria == "LICOR") {
-            respuesta = true
+    init {
+        viewModelScope.launch { RecetaRepositoryLocal.sincronizar() }
+        RecetaRepositoryLocal.recetaElegida?.let { id ->
+            viewModelScope.launch { RecetaRepositoryRemoto.detalle(id) }
         }
-        return respuesta
     }
 
+    fun seVende(ingrediente: Ingrediente): Boolean =
+        ingrediente.idProducto != null
 
     fun agregarAlCarro(ingrediente: Ingrediente) {
+        val idProducto = ingrediente.idProducto
+        if (idProducto == null) {
+            mensaje = "No se vende " + ingrediente.nombre
+            return
+        }
         viewModelScope.launch {
-            ProductoRepositoryLocal.listar()
+            ProductoRepositoryRemoto.listar()
                 .onSuccess { lista ->
-                    val producto = lista.firstOrNull {
-                        it.nombreComercial.contains(ingrediente.nombre, ignoreCase = true) && it.hayStock
-                    }
+                    val producto = lista.firstOrNull { it.idProducto == idProducto && it.hayStock }
                     if (producto == null) {
                         mensaje = "No hay stock disponible para " + ingrediente.nombre
                     } else {

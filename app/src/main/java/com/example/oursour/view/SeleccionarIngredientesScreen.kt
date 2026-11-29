@@ -19,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.oursour.model.RecetaRepositoryLocal
 import com.example.oursour.viewmodel.SeleccionarIngredientesViewModel
 
 @Composable
@@ -60,7 +59,7 @@ fun SeleccionarIngredientesScreen(
                 text = "Marca los ingredientes que tienes",
                 style = MaterialTheme.typography.titleMedium
             )
-            RecetaRepositoryLocal.ingredientes.groupBy { it.categoria }.forEach { (categoria, lista) ->
+            seleccionarIngredientesViewModel.ingredientes.groupBy { it.categoria }.forEach { (categoria, lista) ->
                 TituloSeccion(textoCategoria(categoria))
                 lista.forEach { ingrediente ->
                     Row(verticalAlignment = Alignment.CenterVertically) {

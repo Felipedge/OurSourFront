@@ -3,8 +3,10 @@ package com.example.oursour.model
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlin.math.roundToInt
 
-data class Ingrediente(val id: Long, val nombre: String, val categoria: String)
+// id = idIngrediente de ms_recetas; idProducto = producto del catálogo que se puede comprar (si existe)
+data class Ingrediente(val id: Long, val nombre: String, val categoria: String, val idProducto: Long? = null)
 
 data class Receta(
     val id: Long,
@@ -20,35 +22,19 @@ data class RecetaRecomendada(
     val faltantes: List<Ingrediente>
 )
 
+// Recetas e ingredientes de ms_recetas. Las pantallas leen estas listas; se llenan con sincronizar().
 object RecetaRepositoryLocal {
-    val ingredientes = listOf(
-        // los 10 productos del catálogo (mismos nombres e ids)
-        Ingrediente(1, "Pisco 35°", "DESTILADO"), Ingrediente(2, "Ron blanco", "DESTILADO"),
-        Ingrediente(3, "Ron dorado", "DESTILADO"), Ingrediente(4, "Vodka", "DESTILADO"),
-        Ingrediente(5, "Gin", "DESTILADO"), Ingrediente(6, "Tequila blanco", "DESTILADO"),
-        Ingrediente(7, "Whisky", "DESTILADO"), Ingrediente(8, "Licor de naranja", "LICOR"),
-        Ingrediente(9, "Vermut rojo", "LICOR"), Ingrediente(10, "Licor de café", "LICOR"),
-        // ingredientes que no se venden en el catálogo
-        Ingrediente(11, "Limón", "FRUTA"), Ingrediente(12, "Azúcar", "OTRO"),
-        Ingrediente(13, "Clara de huevo", "OTRO"), Ingrediente(14, "Menta", "OTRO"),
-        Ingrediente(15, "Soda", "MIXER"), Ingrediente(16, "Agua tónica", "MIXER"),
-        Ingrediente(17, "Jugo de naranja", "JUGO")
-    )
+    var ingredientes by mutableStateOf(listOf<Ingrediente>())
+        private set
 
-    val recetas = listOf(
-        Receta(1, "Pisco Sour", "COCTEL", "Batir pisco, limón, azúcar y clara con hielo.", listOf(1, 11, 12, 13)),
-        Receta(2, "Mojito", "COCTEL", "Machacar menta con azúcar y limón, agregar ron y soda.", listOf(2, 14, 12, 11, 15)),
-        Receta(3, "Gin Tonic", "COCTEL", "Gin con hielo y agua tónica.", listOf(5, 16)),
-        Receta(4, "Limonada", "MOCKTAIL", "Limón, azúcar y agua con hielo.", listOf(11, 12)),
-        Receta(5, "Gin Sour", "COCTEL", "Batir gin, limón, azúcar y clara.", listOf(5, 11, 12, 13)),
-        Receta(6, "Naranja Soda", "MOCKTAIL", "Jugo de naranja con soda y hielo.", listOf(17, 15))
-    )
+    var recetas by mutableStateOf(listOf<Receta>())
+        private set
 
     var seleccionActual: Set<Long> = emptySet()
     var recetaElegida: Long? = null
 
+    // veces que el usuario ha buscado cada ingrediente (se cuenta en este equipo)
     var busquedas by mutableStateOf(mapOf<Long, Int>())
-
 
     fun contarBusqueda(ids: Set<Long>) {
         val nuevo = busquedas.toMutableMap()
@@ -56,13 +42,34 @@ object RecetaRepositoryLocal {
         busquedas = nuevo
     }
 
-    fun recomendar(): List<RecetaRecomendada> =
-        recetas.map { r ->
-            val tiene = r.ingredientes.count { it in seleccionActual }
-            RecetaRecomendada(
-                receta = r,
-                porcentaje = tiene * 100 / r.ingredientes.size,
-                faltantes = ingredientes.filter { it.id in r.ingredientes && it.id !in seleccionActual }
+    // trae ingredientes y recetas del servidor. Devuelve false si no se pudo.
+    suspend fun sincronizar(): Boolean {
+        val ings = RecetaRepositoryRemoto.ingredientes().getOrNull() ?: return false
+        val recs = RecetaRepositoryRemoto.listar().getOrNull() ?: return false
+        ingredientes = ings.map { Ingrediente(it.idIngrediente, it.nombre, it.categoria, it.idProducto) }
+        recetas = recs.map { r ->
+            Receta(
+                id = r.idReceta,
+                titulo = r.titulo,
+                tipo = r.tipo,
+                pasos = r.pasosPreparacion,
+                ingredientes = r.detalles.map { it.idIngrediente }
             )
-        }.filter { it.porcentaje > 0 }.sortedByDescending { it.porcentaje }
+        }
+        return true
+    }
+
+    // ms_recetas calcula la coincidencia y los faltantes
+    suspend fun recomendar(): List<RecetaRecomendada> {
+        if (seleccionActual.isEmpty()) return emptyList()
+        val remotas = RecetaRepositoryRemoto.recomendar(seleccionActual.toList()).getOrNull() ?: return emptyList()
+        return remotas.map { r ->
+            RecetaRecomendada(
+                receta = recetas.firstOrNull { it.id == r.idReceta }
+                    ?: Receta(r.idReceta, r.titulo, r.tipo, "", emptyList()),
+                porcentaje = r.porcentajeCoincidencia.roundToInt(),
+                faltantes = r.ingredientesFaltantes.map { Ingrediente(it.idIngrediente, it.nombre, it.categoria, it.idProducto) }
+            )
+        }
+    }
 }
